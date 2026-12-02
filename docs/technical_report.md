@@ -22,7 +22,7 @@ Queries and chunks are tokenised after Urdu folding: Arabic kaf and yeh map to t
 
 BM25L (Lv and Zhai) provides the keyword ranking. Dense retrieval encodes passages with the prefix `passage: ` and queries with `query: `, as `intfloat/multilingual-e5-small` requires, L2-normalises the vectors, and searches them with a FAISS `IndexFlatIP` index. Hybrid retrieval fuses the two ranked lists with reciprocal rank fusion at k = 60. For an Urdu question, the translation variant also translates the question with `Helsinki-NLP/opus-mt-ur-en` and fuses the BM25L and dense lists of that English query. Reranking scores the top 20 fused chunks with `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`.
 
-Recall@k, MRR, and nDCG@k are defined in `src/mira/metrics.py` and covered by unit tests with hand-computed expected values. They are macro-averaged over the 24 answerable test questions. Unanswerable questions have no gold pages and are excluded from retrieval averages.
+Recall@k, MRR, and nDCG@k are defined in `src/mira/metrics.py` and covered by unit tests with hand-computed expected values. They are macro-averaged over the 88 answerable test questions. Unanswerable questions have no gold pages and are excluded from retrieval averages.
 
 ## 4. Generation and grounding
 
@@ -42,12 +42,12 @@ The machine is an Intel Xeon with 4 logical CPUs at 2.4 GHz and 15.63 GiB RAM, P
 
 | method | Recall@5 | 95% CI | English | Urdu | MRR | nDCG@5 |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
-| bm25 | 0.398 | 0.307–0.511 | 0.591 | 0.205 | 0.244 | 0.275 |
-| dense | 0.727 | 0.636–0.818 | 0.818 | 0.636 | 0.527 | 0.575 |
-| hybrid | 0.648 | 0.545–0.750 | 0.727 | 0.568 | 0.434 | 0.481 |
+| bm25 | 0.398 | 0.307–0.511 | 0.591 | 0.205 | 0.250 | 0.279 |
+| dense | 0.727 | 0.636–0.818 | 0.818 | 0.636 | 0.532 | 0.579 |
+| hybrid | 0.659 | 0.557–0.750 | 0.727 | 0.591 | 0.436 | 0.488 |
 | hybrid_rerank | 0.875 | 0.807–0.943 | 0.932 | 0.818 | 0.734 | 0.772 |
 | hybrid_translate | 0.648 | 0.557–0.750 | 0.727 | 0.568 | 0.431 | 0.480 |
-| hybrid_translate_rerank | 0.784 | 0.693–0.864 | 0.932 | 0.636 | 0.641 | 0.670 |
+| hybrid_translate_rerank | 0.795 | 0.705–0.875 | 0.932 | 0.659 | 0.643 | 0.676 |
 
 Hybrid plus reranking is the best page finder. Urdu-to-English translation does not improve Urdu Recall@5 (0.568 versus 0.818). On the 8 Urdu-article questions, that reranked method has Recall@5 0.875 and BM25L has 0.500.
 

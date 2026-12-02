@@ -134,3 +134,11 @@ The comparisons below are computed from the tables in this file.
 - On paraphrased questions, BM25 page Recall@5 is 0.364 and dense page Recall@5 is 0.659.
 - Urdu page Recall@5 was 0.818 for hybrid plus reranking, 0.636 for dense retrieval, and 0.568 for hybrid retrieval with Urdu-to-English query translation. Reranking used the original question. Translation adds an English keyword list, which helps only when the translation keeps the technical terms.
 
+## Evidence gate sweep
+
+The hybrid reranker is the only method whose evidence gate is on. The shipped threshold is the pilot gap midpoint, −3.24. This sweep does not change it. Each of the 104 test questions keeps the top reranker score already stored in `predictions.jsonl`. Answerable questions are the positive class.
+
+The area under the ROC curve on those scores is 0.980. At −3.24 the gate refuses 5 of the 88 answerable questions and answers 1 of the 16 unanswerable questions. Rows for every distinct score, including that shipped threshold, are in `gate_sweep.csv`.
+
+![Evidence gate sweep](figures/gate_sweep.png)
+

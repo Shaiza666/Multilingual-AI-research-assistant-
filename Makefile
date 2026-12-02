@@ -31,7 +31,7 @@ test:
 	$(PYTHON) -m pytest -q
 
 lint:
-	$(PYTHON) -m ruff check src tests
+	$(PYTHON) -m ruff check src tests scripts
 
 app:
 	$(PYTHON) -m streamlit run src/mira/app.py --server.port 8741 --server.address 127.0.0.1

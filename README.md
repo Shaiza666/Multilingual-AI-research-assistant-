@@ -111,7 +111,7 @@ The offline suite skips tests marked `models`. Those tests need GGUF weights, a 
 
 ```bash
 PYTHONPATH=src pytest -q -m "not models"
-ruff check src tests
+ruff check src tests scripts
 ```
 
 The full suite also runs any tests marked `models`:
@@ -184,6 +184,12 @@ Generation times below are from the uncached pass. English questions use the 1.5
 
 The Urdu model costs about 8.3 seconds more per generated answer than the English model on this machine. The first load of each file is not in those medians; the 1.5B warmup was 0.5 seconds because the file was already in the page cache. `hybrid_translate` English generate times in `results/latency.csv` are near 0.1 ms because those English prompts matched an earlier method and were read from the cache. They are not a generation speed.
 
+### Evidence-gate sweep
+
+`python scripts/gate_sweep.py` reads the hybrid-reranker scores already stored in `results/predictions.jsonl`. It sweeps that refusal threshold and writes `results/gate_sweep.csv` and `results/figures/gate_sweep.png`. The shipped threshold stays −3.24. On the 104 test questions the area under the ROC curve is 0.980. At −3.24 the gate refuses 5 of 88 answerable questions and answers 1 of 16 unanswerable questions.
+
+![Evidence gate sweep](results/figures/gate_sweep.png)
+
 Full tables are in [results/RESULTS.md](results/RESULTS.md).
 
 ![Retrieval latency](results/figures/latency.png)
@@ -213,7 +219,7 @@ Full tables are in [results/RESULTS.md](results/RESULTS.md).
 
 - Write Urdu questions that are not translations, against papers that are themselves in Urdu.
 - Replace the support check with a small multilingual entailment model if it stays fast on CPU.
-- Sweep the reranker threshold on a larger pilot and publish the curve.
+- [x] Sweep the reranker threshold on a larger pilot and publish the curve. Done on the saved 104-question scores, without changing the shipped threshold of −3.24 (`results/figures/gate_sweep.png`).
 - Cache the translation model so Urdu post-editing does not reload it for every question.
 
 ## Licence

@@ -19,6 +19,7 @@ import pymupdf
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from mira.licenses import classify_license
+
 PDF_DIR = ROOT / "data" / "papers" / "pdf"
 TEXT_DIR = ROOT / "data" / "papers" / "text"
 CATALOG = ROOT / "data" / "papers" / "catalog.json"
