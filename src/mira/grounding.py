@@ -123,49 +123,6 @@ def parse_citation_ids(text: str) -> list[str]:
     return CITE_RE.findall(text)
 
 
-def judge_sentences(
-    answer: str,
-    passages: dict[str, str],
-    lexical_threshold: float,
-    embedding_threshold: float,
-    embed_claim: dict[str, float] | None = None,
-) -> list[SentenceJudgement]:
-    """Score each sentence against the retrieved passages.
-
-    ``embed_claim`` maps a chunk id to the cosine similarity of that chunk with
-    the sentence currently being judged when the caller computes it outside.
-    This function recomputes embedding scores per sentence when ``embed_fn`` is
-    not used; pass ``chunk_embeddings`` via ``score_sentence`` instead.
-    """
-    del embed_claim
-    judgements: list[SentenceJudgement] = []
-    for sentence in split_sentences(answer):
-        if is_abstain_text(sentence) and len(split_sentences(answer)) == 1:
-            continue
-        bare = strip_citations(sentence)
-        if not content_tokens(bare):
-            continue
-        model_citations = parse_citation_ids(sentence)
-        best_id: str | None = None
-        best_lex = 0.0
-        for chunk_id, text in passages.items():
-            score = lexical_support(bare, text)
-            if score > best_lex:
-                best_lex = score
-                best_id = chunk_id
-        judgements.append(
-            SentenceJudgement(
-                sentence=bare,
-                supported=is_supported(best_lex, None, lexical_threshold, embedding_threshold),
-                best_chunk_id=best_id,
-                lexical=best_lex,
-                embedding=None,
-                model_citations=model_citations,
-            )
-        )
-    return judgements
-
-
 def score_sentence(
     sentence: str,
     passages: dict[str, str],

@@ -35,15 +35,21 @@ from mira.retrieve import METHODS, search
 logger = logging.getLogger("mira.evaluate")
 
 
-def tune_threshold(pairs: list[tuple[float, bool]], min_coverage: float = 1.0) -> dict:
+def tune_threshold(
+    pairs: list[tuple[float, bool]],
+    min_coverage: float = 1.0,
+    min_accuracy: float = 0.6,
+) -> dict:
     """Choose a minimum evidence score on the pilot split.
 
     Scores are not comparable across methods, so this is called once per method.
-    When every answerable pilot score is above every unanswerable score, the
-    threshold is the midpoint of that gap. That sits below the weakest
+    When every finite answerable pilot score is above every finite unanswerable
+    score, the threshold is the midpoint of that gap. That sits below the weakest
     answerable pilot item, instead of on top of it, so a slightly lower test
-    score is not refused. If the scores overlap, the gate stays off rather than
-    dropping an answerable pilot question.
+    score is not refused. The gate then stays on only when pilot accuracy is
+    above both ``min_accuracy`` and the majority-class baseline, and when the
+    share of answerable pilot items that still clear the threshold is at least
+    ``min_coverage``. If the scores overlap, the gate stays off.
     """
     if not pairs:
         return {"threshold": None, "pilot_accuracy": None, "enabled": False, "n": 0, "rule": "empty"}
@@ -70,12 +76,16 @@ def tune_threshold(pairs: list[tuple[float, bool]], min_coverage: float = 1.0) -
         rule = "gap_midpoint"
         enabled = True
     pilot_accuracy = accuracy(threshold) if enabled and threshold is not None else None
-    if enabled and pilot_accuracy is not None and pilot_accuracy <= majority + 1e-12:
-        enabled = False
-        threshold = None
-        rule = "disabled_below_majority"
-        pilot_accuracy = None
-    del min_coverage
+    if enabled and threshold is not None and pilot_accuracy is not None:
+        covered = sum(1 for score, label in pairs if label and math.isfinite(score) and score >= threshold)
+        coverage = covered / answerable_n if answerable_n else 0.0
+        below_accuracy = pilot_accuracy < min_accuracy or pilot_accuracy <= majority + 1e-12
+        below_coverage = coverage + 1e-12 < min_coverage
+        if below_accuracy or below_coverage:
+            enabled = False
+            threshold = None
+            rule = "disabled_below_baseline"
+            pilot_accuracy = None
     return {
         "threshold": threshold if enabled else None,
         "pilot_accuracy": pilot_accuracy,
@@ -344,7 +354,11 @@ def run_evaluation(
         for item, ranking in zip(pilot, pilot_rankings[method]):
             score = float(ranking[0]["score"]) if ranking else float("-inf")
             pairs.append((score, item.answerable))
-        thresholds[method] = tune_threshold(pairs, cfg.grounding.min_gate_coverage)
+        thresholds[method] = tune_threshold(
+            pairs,
+            cfg.grounding.min_gate_coverage,
+            cfg.grounding.min_gate_accuracy,
+        )
         logger.info(
             "Evidence gate %s enabled=%s accuracy=%.3f",
             method,

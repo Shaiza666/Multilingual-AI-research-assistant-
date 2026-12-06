@@ -62,6 +62,11 @@ def test_gate_uses_the_gap_midpoint_and_stays_off_when_scores_overlap():
     overlapping = tune_threshold([(0.9, True), (0.4, True), (0.2, True), (0.5, False)])
     assert overlapping["majority_baseline"] == 0.75
     assert overlapping["enabled"] is False
+    too_strict = tune_threshold([(0.9, True), (0.8, True), (0.2, False), (0.1, False)], min_accuracy=1.01)
+    assert too_strict["enabled"] is False
+    assert too_strict["rule"] == "disabled_below_baseline"
+    low_coverage = tune_threshold([(0.9, True), (0.8, True), (0.2, False), (0.1, False)], min_coverage=1.01)
+    assert low_coverage["enabled"] is False
 
 
 def test_bootstrap_interval_contains_the_mean():

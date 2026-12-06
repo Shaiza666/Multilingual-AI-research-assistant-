@@ -83,17 +83,23 @@ def rerank_pairs(model_name: str, query: str, passages: list[str], batch_size: i
     return [float(score) for score in np.asarray(scores).reshape(-1)]
 
 
+def _load_translator(model_name: str, n_threads: int):
+    """Load one seq2seq tokenizer and model on CPU."""
+    _torch_threads(n_threads)
+    from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+    logger.info("Loading translation model %s on CPU", model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+    model.eval()
+    return tokenizer, model
+
+
 def _translator(model_name: str, n_threads: int):
+    """Return the process-cached translator, loading ``model_name`` at most once."""
     key = ("translator", model_name)
     if key not in _CACHE:
-        _torch_threads(n_threads)
-        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
-
-        logger.info("Loading translation model %s on CPU", model_name)
-        tokenizer = AutoTokenizer.from_pretrained(model_name)
-        model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
-        model.eval()
-        _CACHE[key] = (tokenizer, model)
+        _CACHE[key] = _load_translator(model_name, n_threads)
     return _CACHE[key]
 
 
@@ -119,6 +125,11 @@ def embed_query_text(cfg: Config, text: str) -> np.ndarray:
 
 
 def make_translator(cfg: Config, direction: str):
+    """Return ``(text, direction) -> str``.
+
+    The weights stay in the process cache, so Urdu post-editing does not reload
+    the translation model on every question.
+    """
     if not cfg.translation.enabled:
         raise MiraError("Translation is disabled in the config")
     model_name = cfg.translation.ur_en_model if direction == "ur-en" else cfg.translation.en_ur_model

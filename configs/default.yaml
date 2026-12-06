@@ -60,7 +60,9 @@ retrieval:
 
 grounding:
   # Fixed before looking at the test set. A sentence is kept when either
-  # threshold is met. The evidence gate is separate and is tuned on the pilot split.
+  # threshold is met. The evidence gate is separate. On the pilot it uses the
+  # gap midpoint, then keeps that threshold only when accuracy clears both
+  # min_gate_accuracy and the majority baseline and coverage clears min_gate_coverage.
   lexical_threshold: 0.35
   embedding_threshold: 0.82
   min_gate_accuracy: 0.6
