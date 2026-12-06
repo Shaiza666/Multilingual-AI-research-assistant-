@@ -13,4 +13,4 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 
 COPY . .
 EXPOSE 8741
-CMD ["python", "-m", "streamlit", "run", "src/mira/app.py", "--server.port", "8741", "--server.address", "0.0.0.0"]
+CMD ["python", "-m", "streamlit", "run", "app/streamlit_app.py", "--server.port", "8741", "--server.address", "0.0.0.0"]

@@ -99,6 +99,23 @@ def _cmd_hardware(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_demo(args: argparse.Namespace) -> int:
+    from mira.demo import main as demo_main
+
+    forwarded = ["--index", args.index, "--config", args.config, "--sample", args.sample, "--text-dir", args.text_dir]
+    if args.question:
+        forwarded.extend(["--question", args.question])
+    if args.sample_only:
+        forwarded.append("--sample-only")
+    if args.corpus_only:
+        forwarded.append("--corpus-only")
+    if args.no_sample:
+        forwarded.append("--no-sample")
+    if args.no_corpus:
+        forwarded.append("--no-corpus")
+    return demo_main(forwarded)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mira", description="Multilingual research assistant")
     parser.add_argument("--verbose", action="store_true")
@@ -139,6 +156,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     hardware = sub.add_parser("hardware", help="Print CPU and package versions")
     hardware.set_defaults(func=_cmd_hardware)
+
+    demo = sub.add_parser("demo", help="BM25 preview with no model download")
+    demo.add_argument("--index", default="data/indexes/demo-bm25")
+    demo.add_argument("--config", default="configs/default.yaml")
+    demo.add_argument("--sample", default="data/samples/sample-note.pdf")
+    demo.add_argument("--text-dir", default="data/papers/text")
+    demo.add_argument("--question", default=None)
+    demo.add_argument("--sample-only", action="store_true")
+    demo.add_argument("--corpus-only", action="store_true")
+    demo.add_argument("--no-sample", action="store_true")
+    demo.add_argument("--no-corpus", action="store_true")
+    demo.set_defaults(func=_cmd_demo)
     return parser
 
 
