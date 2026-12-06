@@ -1,3 +1,5 @@
+"""Collect the CPU, memory, and package versions recorded with a benchmark run."""
+
 from __future__ import annotations
 
 import os
@@ -34,7 +36,8 @@ def _pkg(name: str) -> str | None:
         return None
 
 
-def collect_hardware() -> dict:
+def collect_hardware() -> dict[str, object]:
+    """Return a JSON-ready description of this machine. Missing packages are null."""
     return {
         "platform": platform.platform(),
         "python": platform.python_version(),

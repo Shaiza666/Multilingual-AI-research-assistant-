@@ -57,6 +57,7 @@ def _parse_item(raw: dict, split: str) -> QAItem:
 
 
 def load_qa(path: str | Path, split: str) -> tuple[list[QAItem], dict]:
+    """Load a gold or pilot file and reject duplicate ids."""
     file_path = Path(path)
     if not file_path.exists():
         raise MiraError(f"Question file not found: {file_path}")
@@ -69,6 +70,7 @@ def load_qa(path: str | Path, split: str) -> tuple[list[QAItem], dict]:
 
 
 def assert_disjoint(pilot: list[QAItem], test: list[QAItem]) -> None:
+    """Raise when the pilot and the test set share an id or a question string."""
     pilot_ids = {item.id for item in pilot}
     overlap = pilot_ids & {item.id for item in test}
     if overlap:

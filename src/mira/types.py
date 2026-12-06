@@ -1,3 +1,5 @@
+"""Passage and ranked-hit records shared by ingest, retrieval, and evaluation."""
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass

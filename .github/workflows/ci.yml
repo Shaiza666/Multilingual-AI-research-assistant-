@@ -32,7 +32,7 @@ jobs:
           python -m pip install ruff==0.17.6
 
       - name: Lint
-        run: ruff check src tests scripts
+        run: ruff check src tests scripts app
 
       - name: Offline tests
         env:

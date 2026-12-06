@@ -172,6 +172,7 @@ def _discussion(metrics: dict) -> str:
 
 
 def write_report(metrics: dict, out_dir: Path) -> None:
+    """Write RESULTS.md, the CSV tables, and the figure files from measured metrics."""
     out_dir = Path(out_dir)
     figures = out_dir / "figures"
     methods = list(metrics.get("methods") or [])

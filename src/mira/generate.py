@@ -34,6 +34,7 @@ _SYSTEM = (
 
 
 def build_messages(question: str, language: str, passages: list[tuple[str, str]]) -> list[dict]:
+    """Build the chat prompt, including one worked example in the question language."""
     lang_name = "Urdu" if language == "ur" else "English"
     if language == "ur":
         example_user = (
@@ -126,6 +127,7 @@ class GenerationCache:
 
 
 def generate(cfg: Config, messages: list[dict], cache: GenerationCache | None = None) -> tuple[str, bool]:
+    """Return ``(text, cache_hit)`` from the configured backend."""
     key = prompt_cache_key(cfg, messages)
     if cache is not None:
         cached = cache.get(key)

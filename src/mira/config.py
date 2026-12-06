@@ -1,3 +1,5 @@
+"""Load ``configs/default.yaml`` and apply environment overrides."""
+
 from __future__ import annotations
 
 import logging
@@ -108,6 +110,7 @@ def _section(data: dict, name: str) -> dict:
 
 
 def load_config(path: str | Path | None = None) -> Config:
+    """Read a YAML config. Missing sections keep the dataclass defaults."""
     raw: dict = {}
     if path is not None:
         file_path = Path(path)

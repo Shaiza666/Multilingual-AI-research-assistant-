@@ -8,6 +8,15 @@ MIRA answers questions about research PDFs in English or Urdu. It retrieves a pa
 
 Everything in the default configuration runs on CPU. No API key is required. An OpenAI-compatible server can be selected with environment variables when one is available.
 
+## Features
+
+- Six retrievers on one question file: BM25L, multilingual E5, reciprocal rank fusion, cross-encoder reranking, and those two hybrids with an Urdu-to-English query translation.
+- Citations of the form `[2103.14460::p1::c0]`. A sentence is kept only when the retrieved passage supports it.
+- An evidence gate fit on a disjoint 14-question pilot. Only hybrid reranking separates on that pilot, at threshold −3.24. The published sweep of that gate has AUROC 0.980.
+- English questions use Qwen2.5 1.5B. Urdu questions use Qwen2.5 3B. The embedding, reranker, and both translation models stay loaded for the process.
+- A Streamlit app for uploaded PDFs, and an offline BM25 demo that quotes a retrieved sentence with no model download.
+- Makefile targets for each reproduction step. The published numbers below come from `results/`.
+
 ## What it compares
 
 | Method | What it ranks by |
@@ -44,7 +53,7 @@ flowchart LR
 
 Urdu text is stored in Unicode NFKC so Arabic presentation forms extracted from PDFs become ordinary letters. The index folds Arabic kaf/yeh onto the Urdu letters and maps Eastern Arabic digits to ASCII. The text shown to the reader keeps the original letters aside from that compatibility normalisation.
 
-Citations look like `[2103.14460::p1::c0]`: arXiv id, 1-based PDF page, and chunk index on that page. A sentence is kept when at least 35% of its content words occur in a retrieved chunk, or when the multilingual embedding cosine with that chunk is at least 0.82. Both thresholds were fixed before the test run. The evidence gate is separate: its score threshold is chosen on the 8-question pilot split and enabled only when it beats both 0.60 accuracy and the majority-class baseline. The pilot is not part of the reported scores.
+Citations look like `[2103.14460::p1::c0]`: arXiv id, 1-based PDF page, and chunk index on that page. A sentence is kept when at least 35% of its content words occur in a retrieved chunk, or when the multilingual embedding cosine with that chunk is at least 0.82. Both thresholds were fixed before the test run. The evidence gate is separate. On the 14-question pilot, a method may abstain only when every finite answerable score is above every finite unanswerable score. The threshold is the midpoint of that gap. It stays on only when pilot accuracy is above both 0.60 and the majority-class baseline, and when every answerable pilot item still clears the threshold. The pilot is not part of the reported scores.
 
 ## Benchmark
 
@@ -71,7 +80,7 @@ The same configuration also loads these Hugging Face models for retrieval and tr
 - English-to-Urdu translation: [Helsinki-NLP/opus-mt-en-ur](https://huggingface.co/Helsinki-NLP/opus-mt-en-ur)
 - Urdu-to-English translation, used when an Urdu question is also searched in English: [Helsinki-NLP/opus-mt-ur-en](https://huggingface.co/Helsinki-NLP/opus-mt-ur-en)
 
-One command saves the three GGUF files into `models/` under the names above, and caches the embedding, reranker, and translation models:
+The embedding, reranker, generator, and both translation models are loaded once per process and reused, so Urdu post-editing does not reload `opus-mt-en-ur` on every question. One command saves the three GGUF files into `models/` under the names above and caches the Hugging Face models:
 
 ```bash
 python scripts/download_models.py
@@ -79,31 +88,47 @@ python scripts/download_models.py
 
 ## Setup
 
+Each step is one command. `make install`, `make download-models`, `make download-papers`, `make urdu-doc`, `make ingest`, `make evaluate`, and `make gate-sweep` run the same sequence.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -U pip
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-export PYTHONPATH=src
+pip install -e .
 python scripts/download_models.py
 python scripts/download_papers.py
+python scripts/build_urdu_doc.py
 python -m mira.cli ingest data/papers/pdf --index data/indexes/benchmark
+python -m mira.cli evaluate --index data/indexes/benchmark --gold data/qa/gold.json --pilot data/qa/pilot.json --profiles quality --out results
+python scripts/gate_sweep.py
 ```
 
-`download_papers.py` refuses a PDF that does not state CC BY 4.0 or CC BY-SA 4.0. PDFs are not committed; the extracted text, the manifest, and the question files are.
+`download_papers.py` refuses a PDF that does not state CC BY 4.0 or CC BY-SA 4.0. It does not build the Urdu article; `build_urdu_doc.py` writes that PDF from the committed text. PDFs are not committed. The extracted text, the manifest, and the question files are. Urdu questions use the `large` profile on their own. The published run's profile list is `quality` only. A different profile list is a different experiment and should use another `--out` directory.
+
+The offline path needs no download:
+
+```bash
+python -m mira.cli demo
+PYTHONPATH=src pytest -q -m "not models"
+ruff check src tests scripts app
+```
 
 ## Commands
 
 ```bash
+python -m mira.cli demo
+python app/demo.py
 python -m mira.cli ask "What does MISH stand for?" --method hybrid_rerank
 python -m mira.cli ask "MISH کس کا مخفف ہے؟" --method hybrid_rerank
-python -m mira.cli evaluate --profiles fast quality large --out results
+python -m mira.cli evaluate --profiles quality --out results
+python scripts/gate_sweep.py
 pytest -q
-streamlit run src/mira/app.py --server.port 8741
+streamlit run app/streamlit_app.py --server.port 8741
 ```
 
-`make install`, `make download-models`, `make download-papers`, `make ingest`, `make evaluate`, `make test`, `make lint`, and `make app` wrap the same steps.
+`mira demo` builds a BM25 index from `data/samples/sample-note.pdf` and the committed page-marked extracts in `data/papers/text`, then quotes a retrieved sentence. It does not load the generator. `python -m mira.cli ask` is the full pipeline, including drafting and the evidence gate, and needs the models from `download_models.py`. `make demo`, `make test`, `make test-offline`, `make lint`, and `make app` wrap the local commands. `pip install -e .` also installs the `mira` console script.
 
 ## Tests
 
@@ -111,7 +136,7 @@ The offline suite skips tests marked `models`. Those tests need GGUF weights, a 
 
 ```bash
 PYTHONPATH=src pytest -q -m "not models"
-ruff check src tests scripts
+ruff check src tests scripts app
 ```
 
 The full suite also runs any tests marked `models`:
@@ -133,7 +158,7 @@ export OPENAI_MODEL=name-served-by-that-server
 
 `MIRA_LLM_BACKEND=transformers` loads `Qwen/Qwen2.5-0.5B-Instruct` in PyTorch. The default is `local-gguf`.
 
-The Streamlit app accepts PDF uploads, answers in English or Urdu, and shows the cited chunk when a citation is selected. The second tab reads `results/` after an evaluation.
+The Streamlit app (`app/streamlit_app.py`, implemented in `src/mira/app.py`) accepts PDF uploads, answers in English or Urdu, and shows the cited chunk when a citation is selected. The second tab reads `results/` after an evaluation. The offline demo is separate and does not call this app.
 
 A one-page original sample note, in English and Urdu, is at `data/samples/sample-note.pdf`. It is not part of the scored benchmark.
 
@@ -215,12 +240,11 @@ Full tables are in [results/RESULTS.md](results/RESULTS.md).
 - The Urdu article slice has 8 questions. English questions over that article are still often refused.
 - Generation medians for `hybrid_translate` in the raw timing file are near zero because English prompts matched an earlier method and were cached. Those figures are not used above.
 
-## Further work
+## Possible extensions
 
-- Write Urdu questions that are not translations, against papers that are themselves in Urdu.
-- Replace the support check with a small multilingual entailment model if it stays fast on CPU.
-- [x] Sweep the reranker threshold on a larger pilot and publish the curve. Done on the saved 104-question scores, without changing the shipped threshold of −3.24 (`results/figures/gate_sweep.png`).
-- Cache the translation model so Urdu post-editing does not reload it for every question.
+- Urdu questions written independently, against papers that are themselves in Urdu, with a second annotator.
+- A small multilingual entailment model for the support check, if it stays fast on CPU.
+- A measured run with a dedicated Urdu translation model such as NLLB. That model was not part of the published results.
 
 ## Licence
 

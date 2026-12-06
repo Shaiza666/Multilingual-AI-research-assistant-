@@ -59,6 +59,7 @@ def _results_tab() -> None:
 
 
 def main() -> None:
+    """Launch the Streamlit ask and results interface."""
     st.set_page_config(page_title="MIRA research assistant", page_icon="📄", layout="wide")
     st.markdown(f"<style>{_css()}</style>", unsafe_allow_html=True)
     cfg = load_config(REPO / "configs" / "default.yaml")

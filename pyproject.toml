@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mira"
 version = "1.0.0"
-description = "Multilingual (English and Urdu) research assistant over PDF papers, with retrieval comparisons and citation checks."
+description = "MIRA answers English and Urdu questions over research PDFs on CPU, compares six retrievers, and cites the page behind each kept sentence."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [{ name = "Shaiza Asghar", email = "shaizaasghar471@gmail.com" }]
-keywords = ["information-retrieval", "urdu", "question-answering", "pdf"]
+keywords = ["information-retrieval", "question-answering", "urdu", "multilingual", "rag", "pdf", "bm25", "citations"]
 dependencies = [
   "numpy>=1.26",
   "pymupdf>=1.24.0",
@@ -37,6 +37,9 @@ mira = "mira.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mira = ["assets/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

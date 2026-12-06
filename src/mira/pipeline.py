@@ -156,6 +156,11 @@ def ask(
     cache: GenerationCache | None = None,
     language: str | None = None,
 ) -> AskResult:
+    """Retrieve, optionally abstain, draft, drop unsupported sentences, and translate.
+
+    Pass ``runtime`` to supply fakes in tests. Otherwise the configured models
+    are loaded on first use and kept for later questions in the same process.
+    """
     language = language or detect_language(question)
     if language == "unknown":
         language = "en"

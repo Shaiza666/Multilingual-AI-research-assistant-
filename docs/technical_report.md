@@ -2,6 +2,8 @@
 
 Shaiza Asghar
 
+MIRA answers English and Urdu questions over a folder of research PDFs on CPU. It retrieves a page-aware passage, drafts a short answer with a local Qwen2.5 instruct model, and drops any sentence that passage does not support. On 88 answerable questions, hybrid retrieval plus reranking reaches page Recall@5 of 0.875. Citation page precision is 0.352 for plain hybrid retrieval and 0.646 after reranking. The reranker evidence gate has an AUROC of 0.980 and, at the shipped threshold −3.24, refuses 15 of 16 unanswerable questions. The code includes that gate sweep, a process-level cache for the translation models, a Streamlit app, and an offline BM25 demo. The numbers in this report are the measured values in `results/metrics.json` and `results/RESULTS.md`.
+
 ## 1. Problem
 
 A reader with a folder of papers should be able to ask a question in English or Urdu and receive an answer that names the page it came from. A small local model will invent details if it is asked to answer from memory. The system therefore retrieves passages first, drafts from those passages only, and deletes any sentence that the retrieved text does not support.
@@ -32,7 +34,7 @@ A sentence is kept when its content-word overlap with a retrieved chunk is at le
 
 PDF text is normalised with NFKC. A small map then repairs Urdu letters that this article's font extracted as unrelated code points, and parentheses are swapped only in mostly Arabic text. The benchmark index was rebuilt after that repair.
 
-The evidence gate is fit per method on the pilot. It is enabled only when every finite answerable score is above every finite unanswerable score, and the threshold is the midpoint of that gap. On this pilot only the reranker separated, at threshold −3.24.
+The evidence gate is fit per method on the 14-question pilot. It is enabled only when every finite answerable score is above every finite unanswerable score. The threshold is the midpoint of that gap. It stays on only when pilot accuracy is above both 0.60 and the majority-class baseline, and when every answerable pilot item still clears the threshold. On this pilot only the reranker separated, at threshold −3.24. The embedding, reranker, generator, and both translation models are loaded once per process and reused.
 
 ## 5. Results
 
@@ -51,7 +53,7 @@ The machine is an Intel Xeon with 4 logical CPUs at 2.4 GHz and 15.63 GiB RAM, P
 
 Hybrid plus reranking is the best page finder. Urdu-to-English translation does not improve Urdu Recall@5 (0.568 versus 0.818). On the 8 Urdu-article questions, that reranked method has Recall@5 0.875 and BM25L has 0.500.
 
-### Answers, Qwen2.5 1.5B
+### Previous answers, Qwen2.5 1.5B on every question
 
 Exact match is 0.000 throughout. Semantic score is multilingual-e5 cosine, with abstention scored 0.
 
@@ -86,12 +88,33 @@ Urdu items are translations. Twelve Urdu answers still keep an English sentence.
 
 ## 7. Reproducing the run
 
+Each step is one command, from a fresh environment. `make install`, `make download-models`, `make download-papers`, `make urdu-doc`, `make ingest`, `make evaluate`, and `make gate-sweep` run the same sequence. The published profile list is `quality`. Urdu questions select the `large` profile inside that run.
+
 ```bash
-export PYTHONPATH=src
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -U pip
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+pip install -e .
 python scripts/download_models.py
 python scripts/download_papers.py
 python scripts/build_urdu_doc.py
 python -m mira.cli ingest data/papers/pdf --index data/indexes/benchmark
-python -m mira.cli evaluate --profiles quality --out results
-pytest
+python -m mira.cli evaluate --index data/indexes/benchmark --gold data/qa/gold.json --pilot data/qa/pilot.json --profiles quality --out results
+python scripts/gate_sweep.py
 ```
+
+The offline demo and the CPU test suite do not download models:
+
+```bash
+python -m mira.cli demo
+PYTHONPATH=src pytest -q -m "not models"
+ruff check src tests scripts app
+```
+
+`python -m mira.cli demo` quotes a retrieved sentence from the sample note and the committed paper extracts. `streamlit run app/streamlit_app.py --server.port 8741` is the full interface and needs the local models.
+
+## 8. Possible extensions
+
+Urdu questions written independently, against papers that are themselves in Urdu, would need a second annotator. A small multilingual entailment model could replace the lexical and cosine support check if it stays fast on CPU. A dedicated Urdu translation model such as NLLB was not part of this run.
